@@ -1,0 +1,286 @@
+{
+  "user": "demo_user",
+  "backend": "keyword",
+  "turns": [
+    {
+      "user": "demo_user",
+      "turn": 1,
+      "intent": "chitchat",
+      "slots": {},
+      "reply": "Hi! I'm your job-match agent. What role are you after? You can also add must-have skills, locations, seniority, dealbreakers - or type 'help'.",
+      "tool_calls": [],
+      "ms": 1.2,
+      "backend": "keyword"
+    },
+    {
+      "user": "demo_user",
+      "turn": 2,
+      "intent": "search",
+      "slots": {
+        "role": "data scientist",
+        "seniority": "junior"
+      },
+      "reply": "Top matches (of 5):\n1. [0.81] Junior data scientist \u2014 Brightpay (Hyderabad, Telangana, India)\n     why: role matches 'data scientist'; seniority junior matches\n2. [0.81] Associate data scientist \u2014 Delta Logistics (Gurugram, Haryana, India)\n     why: role matches 'data scientist'; seniority junior matches\n3. [0.81] Entry level data scientist \u2014 Lantern Robotics (Pune, Maharashtra, India)\n     why: role matches 'data scientist'; seniority junior matches\n4. [0.81] Associate data scientist \u2014 Sable Systems (Bengaluru, Karnataka, India)\n     why: role matches 'data scientist'; seniority junior matches\n5. [0.70] Mid-level data scientist \u2014 Orbit Retail (Bengaluru, Karnataka, India)\n     why: role matches 'data scientist'\n     ! posted level looks mid, you want junior",
+      "tool_calls": [
+        "search_jobs"
+      ],
+      "ms": 4.6,
+      "backend": "keyword"
+    },
+    {
+      "user": "demo_user",
+      "turn": 3,
+      "intent": "search",
+      "slots": {
+        "must_have_skills": [
+          "python",
+          "sql"
+        ]
+      },
+      "reply": "Top matches (of 5):\n1. [0.96] Associate data scientist \u2014 Delta Logistics (Gurugram, Haryana, India)\n     why: role matches 'data scientist'; seniority junior matches\n2. [0.96] Entry level data scientist \u2014 Lantern Robotics (Pune, Maharashtra, India)\n     why: role matches 'data scientist'; seniority junior matches\n3. [0.96] Associate data scientist \u2014 Sable Systems (Bengaluru, Karnataka, India)\n     why: role matches 'data scientist'; seniority junior matches\n4. [0.96] Junior data scientist \u2014 Brightpay (Hyderabad, Telangana, India)\n     why: role matches 'data scientist'; seniority junior matches\n5. [0.85] Mid-level data scientist \u2014 Orbit Retail (Bengaluru, Karnataka, India)\n     why: role matches 'data scientist'; must-have skills present: python, sql\n     ! posted level looks mid, you want junior",
+      "tool_calls": [
+        "search_jobs"
+      ],
+      "ms": 2.0,
+      "backend": "keyword"
+    },
+    {
+      "user": "demo_user",
+      "turn": 4,
+      "intent": "remember",
+      "slots": {
+        "work_type": "full-time",
+        "locations": [
+          "Bengaluru"
+        ]
+      },
+      "reply": "Noted: work_type=full-time; locations=Bengaluru. Say 'search' when you want matches.",
+      "tool_calls": [
+        "remember"
+      ],
+      "ms": 0.3,
+      "backend": "keyword"
+    },
+    {
+      "user": "demo_user",
+      "turn": 5,
+      "intent": "remember",
+      "slots": {
+        "dealbreakers": [
+          "consulting",
+          "finance"
+        ]
+      },
+      "reply": "Noted: dealbreakers=consulting, finance. Say 'search' when you want matches.",
+      "tool_calls": [
+        "remember"
+      ],
+      "ms": 0.5,
+      "backend": "keyword"
+    },
+    {
+      "user": "demo_user",
+      "turn": 6,
+      "intent": "search",
+      "slots": {},
+      "reply": "Top matches (of 5):\n1. [1.00] Associate data scientist \u2014 Sable Systems (Bengaluru, Karnataka, India)\n     why: role matches 'data scientist'; seniority junior matches\n2. [0.90] Associate data scientist \u2014 Delta Logistics (Gurugram, Haryana, India)\n     why: role matches 'data scientist'; seniority junior matches\n     ! outside your locations (Bengaluru)\n3. [0.90] Junior data scientist \u2014 Brightpay (Hyderabad, Telangana, India)\n     why: role matches 'data scientist'; seniority junior matches\n     ! outside your locations (Bengaluru)\n4. [0.90] Entry level data scientist \u2014 Lantern Robotics (Pune, Maharashtra, India)\n     why: role matches 'data scientist'; seniority junior matches\n     ! outside your locations (Bengaluru)\n5. [0.90] Mid-level data scientist \u2014 Orbit Retail (Bengaluru, Karnataka, India)\n     why: role matches 'data scientist'; location Bengaluru matches\n     ! posted level looks mid, you want junior",
+      "tool_calls": [
+        "search_jobs"
+      ],
+      "ms": 1.7,
+      "backend": "keyword"
+    },
+    {
+      "user": "demo_user",
+      "turn": 7,
+      "intent": "remember",
+      "slots": {
+        "dealbreakers": [
+          "finance"
+        ]
+      },
+      "reply": "Noted: dealbreakers=consulting, finance. Say 'search' when you want matches.",
+      "tool_calls": [
+        "remember"
+      ],
+      "ms": 0.3,
+      "backend": "keyword"
+    },
+    {
+      "user": "demo_user",
+      "turn": 8,
+      "intent": "search",
+      "slots": {},
+      "reply": "Top matches (of 5):\n1. [1.00] Associate data scientist \u2014 Sable Systems (Bengaluru, Karnataka, India)\n     why: role matches 'data scientist'; seniority junior matches\n2. [0.90] Associate data scientist \u2014 Delta Logistics (Gurugram, Haryana, India)\n     why: role matches 'data scientist'; seniority junior matches\n     ! outside your locations (Bengaluru)\n3. [0.90] Junior data scientist \u2014 Brightpay (Hyderabad, Telangana, India)\n     why: role matches 'data scientist'; seniority junior matches\n     ! outside your locations (Bengaluru)\n4. [0.90] Entry level data scientist \u2014 Lantern Robotics (Pune, Maharashtra, India)\n     why: role matches 'data scientist'; seniority junior matches\n     ! outside your locations (Bengaluru)\n5. [0.90] Mid-level data scientist \u2014 Orbit Retail (Bengaluru, Karnataka, India)\n     why: role matches 'data scientist'; location Bengaluru matches\n     ! posted level looks mid, you want junior",
+      "tool_calls": [
+        "search_jobs"
+      ],
+      "ms": 1.6,
+      "backend": "keyword"
+    },
+    {
+      "user": "demo_user",
+      "turn": 9,
+      "intent": "get_job",
+      "slots": {},
+      "reply": "Junior product manager \u2014 Sable Systems (Bengaluru, Karnataka, India)\nfit: 0.40\nwhy: seniority junior matches; location Bengaluru matches\nwarnings: missing must-haves: python, sql",
+      "tool_calls": [
+        "get_job"
+      ],
+      "ms": 0.1,
+      "backend": "keyword"
+    },
+    {
+      "user": "demo_user",
+      "turn": 10,
+      "intent": "summary",
+      "slots": {
+        "must_have_skills": [
+          "about me"
+        ]
+      },
+      "reply": "Here's what I have:\n  role: data scientist\n  must-have skills: python, sql\n  locations: Bengaluru\n  seniority: junior\n  work type: full-time\n  dealbreakers: consulting; finance",
+      "tool_calls": [],
+      "ms": 0.0,
+      "backend": "keyword"
+    },
+    {
+      "user": "demo_user",
+      "turn": 11,
+      "intent": "forget",
+      "slots": {},
+      "reply": "Forgot: dealbreakers.",
+      "tool_calls": [],
+      "ms": 0.3,
+      "backend": "keyword"
+    },
+    {
+      "user": "demo_user",
+      "turn": 12,
+      "intent": "summary",
+      "slots": {
+        "must_have_skills": [
+          "about me"
+        ]
+      },
+      "reply": "Here's what I have:\n  role: data scientist\n  must-have skills: python, sql\n  locations: Bengaluru\n  seniority: junior\n  work type: full-time",
+      "tool_calls": [],
+      "ms": 0.0,
+      "backend": "keyword"
+    }
+  ],
+  "restart_test": {
+    "query": "who am i",
+    "reply": "Here's what I have:\n  role: data scientist\n  must-have skills: python, sql\n  locations: Bengaluru\n  seniority: junior\n  work type: full-time",
+    "persisted": true
+  },
+  "tool_call_log": [
+    {
+      "tool": "remember",
+      "args": {
+        "role": "data scientist",
+        "seniority": "junior"
+      },
+      "ok": true,
+      "result_summary": "updated: role, seniority",
+      "ms": 0.3
+    },
+    {
+      "tool": "search_jobs",
+      "args": {
+        "query": "I'm a junior data scientist looking for my first proper role",
+        "filters": {}
+      },
+      "ok": true,
+      "result_summary": "5 match(es), top: Junior data scientist @ Brightpay (0.81)",
+      "ms": 1.4
+    },
+    {
+      "tool": "remember",
+      "args": {
+        "must_have_skills": [
+          "python",
+          "sql"
+        ]
+      },
+      "ok": true,
+      "result_summary": "updated: must_have_skills",
+      "ms": 0.3
+    },
+    {
+      "tool": "search_jobs",
+      "args": {
+        "query": "data scientist I must know Python and SQL, and I'd love machine learning or A/B testing",
+        "filters": {}
+      },
+      "ok": true,
+      "result_summary": "5 match(es), top: Associate data scientist @ Delta Logistics (0.96)",
+      "ms": 1.3
+    },
+    {
+      "tool": "remember",
+      "args": {
+        "work_type": "full-time",
+        "locations": [
+          "Bengaluru"
+        ]
+      },
+      "ok": true,
+      "result_summary": "updated: locations, work_type",
+      "ms": 0.2
+    },
+    {
+      "tool": "remember",
+      "args": {
+        "dealbreakers": [
+          "consulting",
+          "finance"
+        ]
+      },
+      "ok": true,
+      "result_summary": "updated: dealbreakers",
+      "ms": 0.2
+    },
+    {
+      "tool": "search_jobs",
+      "args": {
+        "query": "data scientist for me",
+        "filters": {}
+      },
+      "ok": true,
+      "result_summary": "5 match(es), top: Associate data scientist @ Sable Systems (1.00)",
+      "ms": 1.6
+    },
+    {
+      "tool": "remember",
+      "args": {
+        "dealbreakers": [
+          "consulting",
+          "finance"
+        ]
+      },
+      "ok": true,
+      "result_summary": "nothing new",
+      "ms": 0.2
+    },
+    {
+      "tool": "search_jobs",
+      "args": {
+        "query": "data scientist",
+        "filters": {}
+      },
+      "ok": true,
+      "result_summary": "5 match(es), top: Associate data scientist @ Sable Systems (1.00)",
+      "ms": 1.5
+    },
+    {
+      "tool": "get_job",
+      "args": {
+        "job_id": "880003"
+      },
+      "ok": true,
+      "result_summary": "Junior product manager @ Sable Systems",
+      "ms": 0.1
+    }
+  ]
+}

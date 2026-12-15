@@ -1,0 +1,15 @@
+# Core (agent, keyword backend, tests) - intentionally small
+pydantic>=2.5
+pandas>=2.0
+fastapi>=0.110          # app/api.py
+uvicorn>=0.29           # run the API
+streamlit>=1.35         # chat UI
+python-dotenv>=1.0
+requests>=2.31        # api backend (HTTP to the engine)
+
+# Optional: LLM intent parsing + reply polish (rules are the default)
+# openai>=1.30
+
+# Optional: engine backend (auto-detected). Requires the sibling search
+# project and its own requirements (qdrant-client, rank-bm25,
+# sentence-transformers) + a built index.

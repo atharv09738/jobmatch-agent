@@ -2,15 +2,15 @@
 
 # 🤖 jobmatch-agent
 
-**Conversational job-match agent — the chat layer of the JobMatch suite**
+**A conversational job-match agent that remembers what you want and explains every match.**
 
-[![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-REST_API-009485?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-Chat_UI-FF4B4B?logo=streamlit&logoColor=white)](https://streamlit.io/)
+[![Pydantic](https://img.shields.io/badge/Pydantic-v2-E92063?logo=pydantic&logoColor=white)](https://docs.pydantic.dev/)
+[![Tests](https://img.shields.io/badge/tests-16_passing-brightgreen)](tests/test_agent.py)
 
-**The JobMatch suite** — **🤖 jobmatch-agent (you are here)** · [🔍 jobmatch-engine](https://github.com/atharv09738/jobmatch-engine) · [🧪 jobmatch-evals](https://github.com/atharv09738/jobmatch-evals)
-
-*talk to your job search* ⭐
+**The JobMatch system** — **🤖 jobmatch-agent (you are here)** · [🔍 jobmatch-search-engine](https://github.com/atharv09738/jobmatch-search-engine) · [🧪 jobmatch-llm-eval-harness](https://github.com/atharv09738/jobmatch-llm-eval-harness)
 
 </div>
 
@@ -18,94 +18,246 @@
 
 ## What this is
 
-**jobmatch-agent** is an AI chatbot that answers job-related questions. A user chats in natural language — *"find me data engineer roles in Pune, fintech is a dealbreaker"* — and the agent extracts structured preferences, calls its `search_jobs` tool to retrieve matching postings, and returns a **validated `MatchReport`**: ranked jobs with fit scores, human-readable reasons and explicit warnings. Preferences persist across the conversation, so follow-up questions like *"what about remote ones?"* build on what the agent already knows. Retrieval is powered by [🔍 jobmatch-engine](https://github.com/atharv09738/jobmatch-engine) (hybrid dense + BM25 search, RRF fusion, cross-encoder rerank, personalisation), with a built-in lexical fallback backend when the engine is not connected.
+**Layer 1 of 3 in the JobMatch system.** You chat in plain English ("junior data scientist in Bengaluru, no consulting"), and the agent:
+
+1. **extracts** your preferences (role, skills, locations, seniority, work type, salary floor, dealbreakers),
+2. **remembers** them per user, across turns and across restarts,
+3. **searches** a job-postings dataset through a `search_jobs` tool,
+4. **scores** each posting against your preferences and returns ranked matches with human-readable *reasons* and explicit *warnings*.
+
+Every match is a `MatchReport`, a strict Pydantic model validated **before** anything is shown. An invalid report raises and is never displayed.
+
+It works out of the box with a built-in keyword search and no API key. Plug in the [search engine](https://github.com/atharv09738/jobmatch-search-engine) for hybrid semantic retrieval, and optionally an OpenAI-compatible key for LLM intent parsing and a one-line summary.
 
 ```mermaid
 flowchart LR
-    U(["👤 User"]) -->|"chat :8502"| AG["🤖 Agent API :8010<br/>MatchReport JSON"]
-    AG -->|"search tool"| SE["🔍 Search API :8000<br/>hybrid dense + BM25 → RRF<br/>→ cross-encoder rerank"]
-    SE --> DB[("Qdrant local store")]
-    EV["🧪 Evals<br/>48 golden cases · judge · CI gate"] -.->|"scorecard"| AG
-
-    style AG stroke-width:4px
+    U(["👤 You"]) -->|"chat"| UI["💬 Streamlit UI :8502<br/>or CLI / REST :8010"]
+    UI --> AG["🤖 JobAgent<br/>intent → tools → reply"]
+    AG --> MEM[("data/user_memory.json<br/>persistent preferences")]
+    AG -->|"search_jobs"| BE{"search backend"}
+    BE -->|"engine"| SE["🔍 jobmatch-search-engine<br/>(in-process via ENGINE_ROOT)"]
+    BE -->|"api"| SA["🔍 Search API :8000"]
+    BE -->|"keyword"| KW["built-in keyword scorer"]
+    AG --> SC["scoring.py<br/>fit score + reasons + warnings"]
+    SC --> MR["✅ MatchReport (Pydantic)"]
+    EV["🧪 eval harness"] -.->|"scores MatchReport JSON"| MR
 ```
-
-**You are here:** the agent. It sits between the chat UI and the search engine, and it is the system [🧪 jobmatch-evals](https://github.com/atharv09738/jobmatch-evals) scores.
-
----
 
 ## ✨ Features
 
-- 💬 **Chat interface** for job questions — natural-language in, structured matches out
-- 🧾 **Validated `MatchReport` output** — a strict Pydantic contract (`job_id`, `title`, `company`, `location`, `fit_score`, `reasons`, `warnings`, `skills`), so downstream consumers always get the same shape
-- 🧠 **Persistent preferences** — role, location, skills and dealbreakers extracted once are remembered across turns
-- 🔍 **Retrieval powered by jobmatch-engine** — hybrid semantic + keyword search, reranked, personalised; plus a self-contained lexical backend as fallback
-- 🔌 **Pluggable search backends** — `keyword` (built-in), `engine` (in-process via `ENGINE_ROOT`) and `api` (HTTP to the engine's REST API) share one public surface
-- ⚡ **FastAPI REST API** — agent endpoint on port 8010 with Swagger docs
-- 🖥️ **Streamlit web UI** — the chat window, on its own port so it never blocks the API
+- 💬 **Plain-English chat** for job search, with a terminal client, a Streamlit UI and a REST API
+- 🧠 **Persistent preferences**: role, must-have and nice-to-have skills, locations, seniority, work type, minimum salary, dealbreakers. Stored per user in `data/user_memory.json`
+- 🧾 **Validated `MatchReport`**: `job_id`, `title`, `company`, `location`, `fit_score` (0–1), `reasons`, `warnings`, `skills`
+- ⚠️ **Dealbreakers are never silent**: a hit caps the score at 0.15 and adds a `DEALBREAKER:` warning
+- 🔌 **Interchangeable search backends**: `engine`, `api`, `keyword`. One `SearchHit` contract, so the agent and tests don't care which is active
+- 🔍 **Explainable scoring**: a deterministic weighted formula, so every number traces to a reason line
+- 🛠️ **Three audited tools**: `search_jobs`, `get_job`, `remember`. Each call is logged with arguments, result summary and latency
+- 🪄 **Optional LLM layer**: JSON-constrained intent parsing and a one-sentence result summary. Falls back to rules on any failure
+- ⚡ **FastAPI** service with Swagger docs · 🖥️ **Streamlit** chat UI · ⌨️ **CLI** chat
 
-## 🛠️ Tech Stack
+## 🛠️ Tech stack
 
-| Layer | Tool |
+| Area | Technology |
 |---|---|
-| Language | Python 3.11 |
-| Agent API | FastAPI + Uvicorn |
-| Chat UI | Streamlit |
-| Output contract | Pydantic (`MatchReport`) |
-| Retrieval | [🔍 jobmatch-engine](https://github.com/atharv09738/jobmatch-engine) (hybrid search, rerank, personalisation) |
+| Language | Python 3.10+ |
+| API | FastAPI + Uvicorn (port **8010**) |
+| UI | Streamlit (port **8502**) |
+| Validation | Pydantic v2: `Preferences`, `MatchReport`, `SearchResponse`, `ToolCallLog` |
+| Data | pandas (CSV / parquet loading) |
+| Search | Built-in keyword backend · [jobmatch-search-engine](https://github.com/atharv09738/jobmatch-search-engine) (in-process or over HTTP via `requests`) |
+| LLM (optional) | `openai` SDK, any OpenAI-compatible endpoint |
+| Testing | pytest |
 
-## 🧾 The output contract
-
-Every answer the agent produces is a validated `MatchReport`, which is also the exact input [🧪 jobmatch-evals](https://github.com/atharv09738/jobmatch-evals) consumes — the agent's JSON drops into the harness without transformation:
-
-| Field | Meaning |
-|---|---|
-| `job_id` | posting id in the shared 60-posting corpus |
-| `title`, `company`, `location` | posting basics |
-| `fit_score` | match score for this user |
-| `reasons` | why this job matches the extracted preferences |
-| `warnings` | explicit flags, e.g. `DEALBREAKER: fintech` |
-| `skills` | skills listed on the posting |
-
-## 📦 Setup (one time)
-
-> ⚠️ Set up the search engine first — see the [🔍 jobmatch-engine README](https://github.com/atharv09738/jobmatch-engine).
-> Clone both repos into the same folder.
+## 📦 Setup
 
 ```powershell
+git clone https://github.com/atharv09738/jobmatch-agent.git
 cd jobmatch-agent
 pip install -r requirements.txt
 ```
 
-💡 If `'python'` is not recognized → use `py` instead.
+💡 If `python` is not recognised, use `py` instead.
+
+That's all you need to run the agent. Without a search engine it uses the **keyword backend** over the bundled 60-posting dataset (`data/postings.csv`).
 
 ## 🚀 Run
 
-**Terminal 1 — API:**
+**Quickest check: terminal chat**
 
 ```powershell
-cd jobmatch-agent
-$env:ENGINE_ROOT = "C:\Users\athar\Desktop\jobmatch-engine"   # adjust to where you cloned the engine
-python -m uvicorn app.api:app --port 8010
+python scripts\chat.py --user me
 ```
 
-**Terminal 2 — UI:**
+**Streamlit chat UI**
 
 ```powershell
-cd jobmatch-agent
-$env:ENGINE_ROOT = "C:\Users\athar\Desktop\jobmatch-engine"
 python -m streamlit run app\streamlit_app.py --server.port 8502
 ```
 
-👉 Open <http://localhost:8502> in the browser. 🎉
+👉 Open <http://localhost:8502>
 
-## 🔗 ENGINE_ROOT integration
+**REST API**
 
-`ENGINE_ROOT` is an environment variable that points to the **jobmatch-engine** project folder:
+```powershell
+python -m uvicorn app.api:app --port 8010
+```
 
-- the agent loads the search engine from that path 📂
-- it must be set in **every** terminal where the agent runs ⚠️
-- with the engine connected, `search_jobs` uses hybrid semantic search; without it, the agent falls back to its built-in lexical backend
+👉 Swagger docs at <http://localhost:8010/docs>
+
+## 🔗 Connecting the search engine
+
+The agent picks its search backend with `SEARCH_BACKEND` (default `auto`):
+
+| `SEARCH_BACKEND` | What it does | When to use it |
+|---|---|---|
+| `auto` *(default)* | Tries `engine` → `api` → `keyword`, using the first that works | Normal use |
+| `engine` | Imports the search engine **in-process** (hybrid dense + BM25, rerank, personalisation) | Engine installed locally, its API **not** running |
+| `api` | Calls the engine's REST API over HTTP (`SEARCH_API_URL`, default `http://localhost:8000`) | Engine API is already running |
+| `keyword` | Built-in lexical scorer, no extra dependencies | Demos, tests, no engine |
+
+**Option A: in-process** (`ENGINE_ROOT`)
+
+Clone both repos side by side, set up the engine (see its README), then in **every** terminal that runs the agent:
+
+```powershell
+$env:ENGINE_ROOT = (Resolve-Path ..\jobmatch-search-engine).Path
+python -m uvicorn app.api:app --port 8010
+```
+
+The engine's own dependencies (`qdrant-client`, `rank-bm25`, `sentence-transformers`, `torch`) must be installed in the same Python environment.
+
+**Option B: over HTTP** (recommended when the engine API is running)
+
+The engine's embedded Qdrant store only allows **one** process at a time. If the engine API is already running, opening the store in-process from the agent fails with a lock error. Use the API backend instead:
+
+```powershell
+# terminal 1: in the engine repo
+python -m uvicorn app.api:app --port 8000
+
+# terminal 2: in this repo
+$env:SEARCH_BACKEND = "api"
+python -m streamlit run app\streamlit_app.py --server.port 8502
+```
+
+> Check the `backend=` tag under each reply in the UI (or the `backend` field from the API) to see which backend answered. `keyword` means the fallback was used.
+
+## 💬 Talking to the agent
+
+| You say | What happens |
+|---|---|
+| `I'm a junior data scientist` | Extracts and remembers role + seniority, then searches |
+| `I must know Python and SQL, I'd love machine learning` | Remembers must-have and nice-to-have skills |
+| `I'm based in Bengaluru, full-time only` | Remembers location and work type |
+| `I hate consulting and finance roles` · `no finance jobs please` | Adds dealbreakers (new ones merge into the list) |
+| `search` · `find senior python roles in Pune` | Runs `search_jobs` using the query plus everything remembered |
+| `show job 880003` | `get_job`: one posting scored against your preferences |
+| `what do you know about me?` | Prints your stored preferences |
+| `forget dealbreakers` · `forget role` · `forget everything` | Clears that field, or all of it |
+| `help` | Shows what the agent can do |
+
+### Example: the shipped demo transcript
+
+From `data/demo_transcript.json` (keyword backend). Replies lightly trimmed.
+
+```text
+You:   I'm a junior data scientist looking for my first proper role
+Agent: Top matches (of 5):
+       1. [0.81] Junior data scientist — Brightpay (Hyderabad, Telangana, India)
+            why: role matches 'data scientist'; seniority junior matches
+       ...
+
+You:   I must know Python and SQL, and I'd love machine learning or A/B testing
+Agent: Top matches (of 5):
+       1. [0.96] Associate data scientist — Delta Logistics (Gurugram, Haryana, India)
+       ...
+
+You:   I'm based in Bengaluru, and I want full-time only
+Agent: Noted: work_type=full-time; locations=Bengaluru. Say 'search' when you want matches.
+
+You:   I hate consulting and finance roles
+Agent: Noted: dealbreakers=consulting, finance. Say 'search' when you want matches.
+
+You:   search for me
+Agent: 1. [1.00] Associate data scientist — Sable Systems (Bengaluru, Karnataka, India)
+       2. [0.90] Associate data scientist — Delta Logistics (Gurugram, Haryana, India)
+            ! outside your locations (Bengaluru)
+       ...
+
+You:   what do you know about me
+Agent: Here's what I have:
+         role: data scientist
+         must-have skills: python, sql
+         locations: Bengaluru
+         seniority: junior
+         work type: full-time
+         dealbreakers: consulting; finance
+```
+
+The transcript also includes a restart test: a fresh agent instance still returns the same stored preferences.
+
+Regenerate it with `python scripts\run_demo.py`.
+
+## 🧾 The `MatchReport` contract
+
+An illustrative report for one posting:
+
+```json
+{
+  "job_id": "880051",
+  "title": "Associate data scientist",
+  "company": "Sable Systems",
+  "location": "Bengaluru, Karnataka, India",
+  "fit_score": 1.0,
+  "reasons": [
+    "role matches 'data scientist'",
+    "seniority junior matches",
+    "location Bengaluru matches",
+    "must-have skills present: python, sql"
+  ],
+  "warnings": [],
+  "skills": ["Python", "SQL", "PyTorch", "A/B testing", "Tableau"]
+}
+```
+
+- `fit_score` is bounded to `0.0–1.0` and rounded to 3 decimals
+- empty strings are stripped from `reasons`, `warnings` and `skills`
+- `reasons` and `warnings` are capped at 4 lines each, `skills` at 8
+
+This is the exact JSON shape the [eval harness](https://github.com/atharv09738/jobmatch-llm-eval-harness) scores.
+
+## 🧮 How the fit score works
+
+`scoring.py` is deterministic: a weighted sum, then dealbreakers.
+
+| Component | Weight | Notes |
+|---|---:|---|
+| Must-have skills | 0.35 | share of your must-haves found in the posting's skills / text |
+| Role / title match | 0.25 | word overlap with the title, partial credit from the description |
+| Nice-to-have skills | 0.15 | share present in the posting |
+| Seniority | 0.15 | exact match scores full; neighbouring levels get partial credit plus a warning |
+| Location | 0.10 | match scores full; remote postings get partial credit; otherwise 0 plus a warning |
+
+- **Dealbreakers** cap the score at **0.15** and add `DEALBREAKER: …`
+- **Missing must-haves** and **salary below your floor** are always surfaced as warnings
+- Weights live in `jobagent/config.py` and can be tuned in one place
+
+## ⚙️ Configuration
+
+All settings are environment variables (a `.env` file is loaded if `python-dotenv` is installed).
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `SEARCH_BACKEND` | `auto` | `auto` · `engine` · `api` · `keyword` |
+| `ENGINE_ROOT` | `../search` | Path to the search-engine repo (for the in-process backend) |
+| `SEARCH_API_URL` | `http://localhost:8000` | Engine API address (for the `api` backend) |
+| `POSTINGS_PATH` | `data/postings.csv` | Raw postings file |
+| `JOBS_CLEAN_PATH` | `data/jobs_clean.parquet` | Prepared postings, used first if present |
+| `LLM_MODE` | `auto` | `on` · `off` · `auto` (on only when a key is set) |
+| `OPENAI_API_KEY` | – | Enables the optional LLM layer |
+| `LLM_MODEL` | `gpt-4o-mini` | Model for intent parsing and summaries |
+| `LLM_BASE_URL` | – | Any OpenAI-compatible endpoint |
+
+The LLM layer is optional. To enable it, install the SDK (`pip install openai`) and set `OPENAI_API_KEY`. Without it the agent is fully rule-based and deterministic.
 
 ## 🌐 Ports
 
@@ -116,70 +268,107 @@ python -m streamlit run app\streamlit_app.py --server.port 8502
 | 🔍 Search API (engine) | 8000 | <http://localhost:8000/docs> |
 | 🔎 Search UI (engine) | 8501 | <http://localhost:8501> |
 
-## 💬 Example conversation
+## 📡 REST API
 
-```text
-User:   find me data engineer roles in Pune, fintech is a dealbreaker
-Agent:  3 matches. Top pick: Data Engineer at Meridian Analytics (Pune, Remote-ok)
-        fit 0.82 — reasons: role matches "data engineer"; location Pune;
-        skills Spark, Airflow, SQL all in your profile.
-        1 posting from Harbor Fintech was excluded (DEALBREAKER: fintech).
+| Method | Endpoint | Description |
+|---|---|---|
+| `POST` | `/chat` | One chat turn. Body: `{"text": "...", "user": "me"}` |
+| `GET` | `/prefs/{user}` | The preferences stored for a user (404 if unknown) |
+| `GET` | `/transcript/{user}` | The in-memory message history of the current session |
+| `GET` | `/health` | Status and known users |
 
-User:   what about junior ones?
-Agent:  kept Pune + no-fintech, added seniority=junior → 2 matches…
+```powershell
+Invoke-RestMethod -Method Post -Uri "http://localhost:8010/chat" `
+  -Body '{"text":"junior data scientist in Bengaluru, no fintech","user":"me"}' `
+  -ContentType "application/json"
+
+Invoke-RestMethod "http://localhost:8010/prefs/me"
 ```
 
-Behind the scenes each turn: extract/update preferences → call `search_jobs` → rerank and filter (dealbreakers emit `warnings`) → return a validated `MatchReport`. The project ships with a 12-turn demo transcript (10 tool calls) — the same transcript [🧪 jobmatch-evals](https://github.com/atharv09738/jobmatch-evals) uses for provenance.
+`POST /chat` returns:
 
-## 🧪 Quality — measured, not vibes
+```json
+{
+  "reply": "Top matches (of 5): ...",
+  "intent": "search",
+  "tool_calls": ["search_jobs"],
+  "ms": 4.6,
+  "backend": "keyword"
+}
+```
 
-[🧪 jobmatch-evals](https://github.com/atharv09738/jobmatch-evals) scores this agent on 48 hand-labelled golden cases with an LLM-as-judge rubric and retrieval metrics (P@5, Recall@5, MRR, Hit@5), and runs it all in CI. It found and fixed one real bug in this agent's dealbreaker matcher — 24 unflagged violations → **0** — see [`patches/jobagent_dealbreaker_fix.patch`](https://github.com/atharv09738/jobmatch-evals/blob/main/patches/jobagent_dealbreaker_fix.patch) and the scorecard in that repo.
+## 🧪 Tests
+
+```powershell
+pip install pytest
+python -m pytest tests -q
+```
+
+16 tests cover preference merging, intent and slot extraction, scoring and dealbreaker caps, `MatchReport` validation, memory round-trips, persistence across agent instances, and the full conversation flow.
+
+## ⚠️ Known limitations
+
+- **Dealbreakers are only checked against a posting's title, skills and location.** Dealbreaker terms that appear only in the description or company name are not seen by the matcher. The eval harness found this and ships a drop-in fix: [`patches/jobagent_dealbreaker_fix.patch`](https://github.com/atharv09738/jobmatch-llm-eval-harness/blob/main/patches/jobagent_dealbreaker_fix.patch).
+- **Intent parsing is rule-based by default**, so unusual phrasing may not be understood. The optional LLM layer widens coverage.
+- **The `api` backend's `get_job` scans a wide search**, because the engine API has no single-document endpoint.
+- **Memory is a plain JSON file**, which is fine for a demo but not meant for concurrent multi-user production use.
+- The bundled dataset is a **60-posting sample**, so results show the pipeline working, not coverage of a real job market.
 
 ## 📂 Project structure
 
 ```
 jobmatch-agent/
-  app/
-    api.py             FastAPI agent endpoint (port 8010)
-    streamlit_app.py   chat UI (port 8502)
-  jobagent/
-    schema.py          MatchReport + preference models (Pydantic)
-    scoring.py         fit scoring / dealbreaker logic
-    agent.py           conversation loop + tool orchestration
-    intent.py          preference extraction from chat
-    tools.py           the search_jobs tool
-    search_backend.py  keyword | engine | api backends (get_backend factory)
-    api_backend.py     HTTP backend - talks to the engine REST API
-    memory.py          persistent user preferences
-    data.py            posting loading
-    config.py          env-driven settings
-  scripts/
-    chat.py            terminal chat
-    run_demo.py        12-turn demo runner
-    make_sample_data.py  corpus generator
-  tests/
-    test_agent.py      agent tests
-  data/
-    postings.csv       shared 60-posting corpus (consumed by the engine too)
-    demo_transcript.json  demo provenance (used by jobmatch-evals)
+├── app/
+│   ├── api.py               FastAPI service: /chat /prefs /transcript /health
+│   └── streamlit_app.py     chat UI (runs the agent in-process)
+├── jobagent/
+│   ├── agent.py             conversation loop: parse → remember → tool → reply
+│   ├── intent.py            preference / intent extraction (rules, optional LLM)
+│   ├── tools.py             search_jobs · get_job · remember (+ call log)
+│   ├── scoring.py           deterministic fit score, reasons, warnings
+│   ├── schema.py            Preferences · MatchReport · SearchResponse (Pydantic)
+│   ├── memory.py            persistent per-user preferences (JSON)
+│   ├── search_backend.py    keyword / engine backends + get_backend() factory
+│   ├── api_backend.py       HTTP backend for the engine's REST API
+│   ├── data.py              posting loading and normalisation
+│   └── config.py            env-driven settings and score weights
+├── scripts/
+│   ├── chat.py              terminal chat
+│   ├── run_demo.py          scripted 12-turn demo + restart test
+│   └── make_sample_data.py  generator for the 60-posting sample
+├── tests/test_agent.py      16 tests
+├── data/
+│   ├── postings.csv         shared 60-posting corpus (the engine reads it too)
+│   └── demo_transcript.json demo run, used by the eval harness
+└── requirements.txt
 ```
+
+## 🔗 The JobMatch system
+
+| # | Repo | Role |
+|---|---|---|
+| 1 | **jobmatch-agent** (this repo) | 💬 conversational layer: chat, memory, `MatchReport` |
+| 2 | [jobmatch-search-engine](https://github.com/atharv09738/jobmatch-search-engine) | 🔍 retrieval layer: hybrid dense + BM25, RRF, cross-encoder rerank, personalisation |
+| 3 | [jobmatch-llm-eval-harness](https://github.com/atharv09738/jobmatch-llm-eval-harness) | 🧪 quality layer: golden cases, LLM judge, retrieval metrics, CI gate |
+
+- The agent reaches the engine through `ENGINE_ROOT` (in-process) or `SEARCH_BACKEND=api` (HTTP).
+- The harness scores this agent's `MatchReport` output and uses `data/demo_transcript.json` as provenance.
 
 ## 🧯 Troubleshooting
 
-| Symptom | Cause & fix |
+| Symptom | Cause and fix |
 |---|---|
-| Agent answers without semantic results / can't find the engine | `ENGINE_ROOT` is not set in this terminal — set it (see above) and restart the API. It must be set in **every** terminal. |
-| `Search API not reachable at http://localhost:8000` (api backend) | Start the engine first: `python -m uvicorn app.api:app --port 8000` in the engine folder. |
-| `Storage folder ...data\qdrant is already accessed by another instance` | The engine's Qdrant store is open elsewhere. Keep **one** engine API terminal running and let the agent/UI talk to it over HTTP. |
-| Port already in use (8010 / 8502) | `netstat -ano \| findstr :8010`, then `taskkill /PID <pid> /F`, or use another port. |
-| `'python'` is not recognized | Use `py`. |
+| Replies show `backend=keyword` but you wanted semantic search | `ENGINE_ROOT` isn't set in **this** terminal (set it in every terminal), or the engine isn't installed or its index isn't built. Check the engine's README |
+| `Storage folder ...data\qdrant is already accessed by another instance` | The engine's embedded Qdrant store is open in another process. Keep only one process on it: start the engine API and use `SEARCH_BACKEND=api` |
+| `Search API not reachable at http://localhost:8000` | Start the engine API first: `python -m uvicorn app.api:app --port 8000` in the engine repo |
+| First semantic search is slow or times out | One-time download of the embedding and reranker models in the engine. Let it finish, then retry |
+| Port already in use (8010 / 8502) | `netstat -ano \| findstr :8010`, then `taskkill /PID <pid> /F`, or pick another port |
+| `python` is not recognised | Use `py` |
 
 ---
 
 <div align="center">
 
-**JobMatch suite** — **🤖 jobmatch-agent** · [🔍 jobmatch-engine](https://github.com/atharv09738/jobmatch-engine) · [🧪 jobmatch-evals](https://github.com/atharv09738/jobmatch-evals)
-
-⭐ *talk to your job search* ⭐
+**JobMatch system** · **🤖 jobmatch-agent** · [🔍 jobmatch-search-engine](https://github.com/atharv09738/jobmatch-search-engine) · [🧪 jobmatch-llm-eval-harness](https://github.com/atharv09738/jobmatch-llm-eval-harness)
 
 </div>
